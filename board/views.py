@@ -94,8 +94,8 @@ def fetch_csi_data(request):
         wait = WebDriverWait(driver, 10)
 
         driver.get("https://gcloud.csi.go.kr/cmq/main.do")
-        wait.until(EC.element_to_be_clickable((By.ID, "userId"))).send_keys("k200335")
-        driver.find_element(By.ID, "pswd").send_keys("k*1800*92*")
+        wait.until(EC.element_to_be_clickable((By.ID, "userId"))).send_keys(os.environ["CSI_USER_ID"])
+        driver.find_element(By.ID, "pswd").send_keys(os.environ["CSI_PASSWORD"])
         driver.find_element(By.CLASS_NAME, "login-btn").click()
         time.sleep(2)
 
