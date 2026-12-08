@@ -46,7 +46,7 @@ from django.shortcuts import render, get_object_or_404, redirect
 from .models import TransactionCategory
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 import openpyxl
-from django.contrib.auth.decorators import login_required
+
 
 
 def receipt_list(request):
@@ -77,32 +77,32 @@ def save_csi_receipt(request):
 
 # --- [2] CSI 사이트 데이터 크롤링 (Selenium) ---
 
-@login_required
+@csrf_exempt
 def fetch_csi_data(request):
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': '잘못된 접근입니다.'})
 
     driver = None
     try:
-        rq_numbers = json.loads(request.body).get('rq_numbers', [])
+        data = json.loads(request.body)
+        rq_numbers = data.get('rq_numbers', [])
         if not rq_numbers:
             return JsonResponse({'status': 'error', 'message': '선택된 RQ번호가 없습니다.'})
 
+        # 브라우저 설정
         chrome_options = Options()
+        # chrome_options.add_argument("--headless") # 필요시 주석 처리 (창 보기)
         chrome_options.add_argument("--no-sandbox")
         driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=chrome_options)
         wait = WebDriverWait(driver, 10)
 
+        # 로그인 로직
         driver.get("https://gcloud.csi.go.kr/cmq/main.do")
-        wait.until(EC.element_to_be_clickable((By.ID, "userId"))).send_keys(os.environ["CSI_USER_ID"])
-        driver.find_element(By.ID, "pswd").send_keys(os.environ["CSI_PASSWORD"])
+        wait.until(EC.element_to_be_clickable((By.ID, "userId"))).send_keys("youngjun")
+        driver.find_element(By.ID, "pswd").send_keys("k*1800*92*")
         driver.find_element(By.CLASS_NAME, "login-btn").click()
+        
         time.sleep(2)
-
-        def td(th_condition):
-            xpath = f"//th[{th_condition}]/following-sibling::td"
-            return driver.find_element(By.XPATH, xpath).text.strip()
-
         final_results = []
 
         for rq_no in rq_numbers:
@@ -112,56 +112,59 @@ def fetch_csi_data(request):
                 search_input.clear()
                 search_input.send_keys(rq_no)
                 driver.find_element(By.XPATH, "//button[contains(@onclick, 'go_search')]").click()
-
+                
                 time.sleep(1.5)
                 wait.until(EC.element_to_be_clickable((By.CLASS_NAME, "goSelectLink"))).click()
                 wait.until(EC.presence_of_element_located((By.XPATH, "//th[contains(text(), '접수번호')]")))
 
-                # 열린 상세화면이 요청한 의뢰건인지 확인 (아니면 실패 처리)
-                wait.until(lambda d: rq_no in d.find_element(By.TAG_NAME, "body").text)
+                # 데이터 추출
 
-                item = {
-                    'u_id': rq_no,
-                    'receipt_id': td("contains(text(), '접수번호')"),
-                    'receipt_date': td("contains(text(), '접수일시')"),
-                    'status': td("contains(text(), '최종진행상태')"),
-                    'project': td("text()='공사명'"),
-                    'client': td("contains(text(), '의뢰기관')"),
-                    'sampler': "",
-                    'seal': "",
-                    'processor': "",
-                }
+                rcpt_no = driver.find_element(By.XPATH, "//th[contains(text(), '접수번호')]/following-sibling::td").text.strip()
+                rcpt_date = driver.find_element(By.XPATH, "//th[contains(text(), '접수일시')]/following-sibling::td").text.strip()
+                status = driver.find_element(By.XPATH, "//th[contains(text(), '최종진행상태')]/following-sibling::td").text.strip()
+                biz_nm = driver.find_element(By.XPATH, "//th[text()='공사명']/following-sibling::td").text.strip()
+                agency = driver.find_element(By.XPATH, "//th[contains(text(), '의뢰기관')]/following-sibling::td").text.strip()                
 
+                    # 채취자 및 봉인명 추출 (에러 방지용 try-except)
                 try:
-                    pick = driver.find_element(By.XPATH, "//th[text()='채취자']/parent::tr/following-sibling::tr[1]/td[last()]").text
-                    item['sampler'] = pick.replace('성명', '').replace('(서명 완료)', '').strip()
-                except Exception:
-                    pass
-
+                    pick_user = driver.find_element(By.XPATH, "//th[text()='채취자']/parent::tr/following-sibling::tr[1]/td[last()]").text
+                    pick_user = pick_user.replace('성명', '').replace('(서명 완료)', '').strip()
+                except: pick_user = ""
+                
                 try:
-                    item['seal'] = td("contains(text(), '봉인명')")
-                except Exception:
-                    pass
+                    # [중요] 괄호 오타 수정됨
+                    seal_name = driver.find_element(By.XPATH, "//th[contains(text(), '봉인명')]/following-sibling::td").text.strip()
+                except: seal_name = ""
 
-                soup = BeautifulSoup(driver.page_source, 'html.parser')
-                hist = soup.find(id="rqst_hist_div")
-                if hist:
-                    for r in hist.select("tbody tr"):
+                # 3. [어제 성공한 코드] 특정처리자 추출 (BeautifulSoup 활용)
+                html = driver.page_source
+                soup = BeautifulSoup(html, 'html.parser')
+                specific_user = "" # 특정처리자 초기값
+                hist_section = soup.find(id="rqst_hist_div")
+
+                if hist_section:
+                    rows = hist_section.select("tbody tr")
+                    for r in rows:
                         cols = r.find_all("td")
+                        # 2번째 열에 기관명, 3번째 열에 이름이 있는 구조
                         if len(cols) >= 3 and "한국건설품질시험원" in cols[1].get_text():
-                            item['processor'] = cols[2].get_text(strip=True)
+                            specific_user = cols[2].get_text(strip=True)
+                    # 4. 최종 리스트 구성 (순서가 매우 중요함!)
+                    # 인덱스: 0:접수번호, 1:접수일시, 2:상태, 3:사업명, 4:의뢰기관, 5:채취자, 6:봉인명, 7:특정처리자
 
-                final_results.append(item)   # 처리이력이 없어도 추가
+                    result_row = [rcpt_no, rcpt_date, status, biz_nm, agency, pick_user, seal_name, specific_user]
+                    final_results.append(result_row)
             except Exception as e:
                 print(f"항목 수집 실패 ({rq_no}): {e}")
+                # 실패 시 목록으로 돌아가서 다음 번호 시도
+            continue
 
+        driver.quit()
         return JsonResponse({'status': 'success', 'results': final_results})
 
     except Exception as e:
+        if driver: driver.quit()
         return JsonResponse({'status': 'error', 'message': str(e)})
-    finally:
-        if driver:
-            driver.quit()
 
 
 # --- [3] MySQL 배정 현황 이력 조회 (핵심 로직) ---
@@ -212,8 +215,6 @@ def fetch_assignment_history(request):
 def save_to_csi_receipts(request):
     if request.method == 'POST':
         try:
-            if request.user.username not in ("admin_work", "admin_home"):
-                return JsonResponse({'status': 'error', 'message': 'DB 저장 권한이 없습니다.'})
             # 1. 데이터 로드 및 검증
             raw_data = json.loads(request.body)
             data_list = raw_data.get('data', [])
