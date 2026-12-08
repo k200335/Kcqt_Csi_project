@@ -105,6 +105,13 @@ def fetch_csi_data(request):
         time.sleep(2)
         final_results = []
 
+        # 텍스트 안전 추출 헬퍼 함수 (특정 항목을 못 찾아도 전체가 엉키지 않게 방지)
+        def get_td_text(xpath_str):
+            try:
+                return driver.find_element(By.XPATH, xpath_str).text.strip()
+            except:
+                return ""
+
         for rq_no in rq_numbers:
             try:
                 driver.get("https://gcloud.csi.go.kr/cmq/qtr/qltRqst/rqstRcvList.do")
@@ -115,49 +122,49 @@ def fetch_csi_data(request):
                 
                 time.sleep(1.5)
                 wait.until(EC.element_to_be_clickable((By.CLASS_NAME, "goSelectLink"))).click()
-                wait.until(EC.presence_of_element_located((By.XPATH, "//th[contains(text(), '접수번호')]")))
+                wait.until(EC.presence_of_element_located((By.XPATH, "//th[contains(normalize-space(), '접수번호')]")))
 
-                # 데이터 추출
-
-                rcpt_no = driver.find_element(By.XPATH, "//th[contains(text(), '접수번호')]/following-sibling::td").text.strip()
-                rcpt_date = driver.find_element(By.XPATH, "//th[contains(text(), '접수일시')]/following-sibling::td").text.strip()
-                status = driver.find_element(By.XPATH, "//th[contains(text(), '최종진행상태')]/following-sibling::td").text.strip()
-                biz_nm = driver.find_element(By.XPATH, "//th[text()='공사명']/following-sibling::td").text.strip()
-                agency = driver.find_element(By.XPATH, "//th[contains(text(), '의뢰기관')]/following-sibling::td").text.strip()                
-
-                    # 채취자 및 봉인명 추출 (에러 방지용 try-except)
-                try:
-                    pick_user = driver.find_element(By.XPATH, "//th[text()='채취자']/parent::tr/following-sibling::tr[1]/td[last()]").text
-                    pick_user = pick_user.replace('성명', '').replace('(서명 완료)', '').strip()
-                except: pick_user = ""
+                # 1. 데이터 정확 매핑 추출 (normalize-space()로 정확한 헤더명 일치 검색)
+                rcpt_no   = get_td_text("//th[normalize-space()='접수번호']/following-sibling::td[1]")
+                rcpt_date = get_td_text("//th[normalize-space()='접수일시']/following-sibling::td[1]")
+                status    = get_td_text("//th[normalize-space()='최종진행상태']/following-sibling::td[1]")
+                biz_nm    = get_td_text("//th[normalize-space()='공사명']/following-sibling::td[1]")
                 
-                try:
-                    # [중요] 괄호 오타 수정됨
-                    seal_name = driver.find_element(By.XPATH, "//th[contains(text(), '봉인명')]/following-sibling::td").text.strip()
-                except: seal_name = ""
+                # 의뢰기관은 사이트 양식에 따라 '의뢰기관' 또는 '의뢰기관명'일 수 있으므로 둘 다 대응
+                agency    = get_td_text("//th[normalize-space()='의뢰기관' or normalize-space()='의뢰기관명']/following-sibling::td[1]")
 
-                # 3. [어제 성공한 코드] 특정처리자 추출 (BeautifulSoup 활용)
+                # 2. 채취자 및 봉인명 추출
+                try:
+                    pick_user = driver.find_element(By.XPATH, "//th[normalize-space()='채취자']/parent::tr/following-sibling::tr[1]/td[last()]").text
+                    pick_user = pick_user.replace('성명', '').replace('(서명 완료)', '').strip()
+                except:
+                    pick_user = ""
+                
+                seal_name = get_td_text("//th[normalize-space()='봉인명']/following-sibling::td[1]")
+
+                # 3. 특정처리자 추출 (BeautifulSoup 활용)
                 html = driver.page_source
                 soup = BeautifulSoup(html, 'html.parser')
-                specific_user = "" # 특정처리자 초기값
+                specific_user = ""
                 hist_section = soup.find(id="rqst_hist_div")
 
                 if hist_section:
                     rows = hist_section.select("tbody tr")
                     for r in rows:
                         cols = r.find_all("td")
-                        # 2번째 열에 기관명, 3번째 열에 이름이 있는 구조
                         if len(cols) >= 3 and "한국건설품질시험원" in cols[1].get_text():
                             specific_user = cols[2].get_text(strip=True)
-                    # 4. 최종 리스트 구성 (순서가 매우 중요함!)
-                    # 인덱스: 0:접수번호, 1:접수일시, 2:상태, 3:사업명, 4:의뢰기관, 5:채취자, 6:봉인명, 7:특정처리자
 
-                    result_row = [rcpt_no, rcpt_date, status, biz_nm, agency, pick_user, seal_name, specific_user]
-                    final_results.append(result_row)
+                # 4. 최종 리스트 구성 (들여쓰기 수정: hist_section 유무와 상관없이 무조건 추가)
+                # 순서: [0:접수번호, 1:접수일시, 2:상태, 3:사업명, 4:의뢰기관, 5:채취자, 6:봉인명, 7:특정처리자]
+                result_row = [rcpt_no, rcpt_date, status, biz_nm, agency, pick_user, seal_name, specific_user]
+                final_results.append(result_row)
+
             except Exception as e:
                 print(f"항목 수집 실패 ({rq_no}): {e}")
-                # 실패 시 목록으로 돌아가서 다음 번호 시도
-            continue
+                # [핵심 수정] 실패하더라도 8칸짜리 빈 리스트를 넣어줘야 다음 행들의 순서가 밀리지 않습니다!
+                final_results.append(["", "", "조회실패", "", "", "", "", ""])
+                continue
 
         driver.quit()
         return JsonResponse({'status': 'success', 'results': final_results})
