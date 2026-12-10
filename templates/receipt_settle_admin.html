@@ -272,51 +272,7 @@
     { headerName: "시료명", field: "시료명", width: 150 },
     { headerName: "공수", field: "공수", width: 80, cellStyle: { 'text-align': 'center' }, valueFormatter: p => (p.value === null || p.value === undefined) ? "" : p.value },                    
     { headerName: "지급액합계", field: "지급액합계", width: 120, type: 'numericColumn', valueFormatter: p => Math.floor(p.value || 0).toLocaleString() + "원" },
-    // [신규 추가] 팀별성과금
-    // {
-    //     headerName: "팀별성과금",
-    //     field: "팀별성과금",
-    //     width: 130,
-    //     type: 'numericColumn',
-    //     cellStyle: {'background-color': '#fff9db', 'font-weight': 'bold'},
-    //     valueGetter: p => {
-    //         const d = p.data;
-    //         if (!d) return 0;
-
-    //         const supply = Number(d.공급가액 || 0);
-    //         const name = (d.영업담당 || "").trim();
-    //         const rate = Number(d.요율지원 || 0);
-            
-    //         // 제반 비용 합계
-    //         const allExpenses = Number(d.출장비 || 0) + Number(d.기본료 || 0) + Number(d.정보처리비 || 0) + 
-    //                             Number(d.시편제작비 || 0) + Number(d.지게차운임 || 0) + 
-    //                             Number(d.시료수거비 || 0) + Number(d.청구위탁시험비 || 0);
-            
-    //         const appliedAmount = supply - allExpenses;
-
-    //         // 인센(예상) 계산 로직 - 원본 그대로
-    //         let incentiveExpected = 0;
-    //         if (name === "이동규" || name === "김태식") {
-    //             incentiveExpected = (appliedAmount * rate) + Number(d.출장비 || 0) + Number(d.시료수거비 || 0);
-    //         } else {
-    //             incentiveExpected = appliedAmount * rate;
-    //         }
-
-    //         // 본원분 계산
-    //         const bonRate = Number(d['요율(본원)'] || 0);
-    //         const bonwonAmount = supply * bonRate;
-
-    //         // 지급액합계 판단
-    //         const specimenName = d.시료명 || "";
-    //         const finalPayment = specimenName.includes("시료수거") ? 0 : Number(d.지급액합계 || 0);
-
-    //         // [오전 원본 공식]: 공급가액 - (인센예상 + 본원분 + 지급액합계)
-    //         const result = supply - (incentiveExpected + bonwonAmount + finalPayment);
-
-    //         return Math.floor(result);
-    //     },
-    //     valueFormatter: p => Math.floor(p.value || 0).toLocaleString() + "원"
-    // }
+    
 
     {
         headerName: "팀별성과금",
@@ -463,77 +419,6 @@ function onSearch() {
 }
 
 
-//     function onSearch() {
-//     const start = document.getElementById('startDate').value;
-//     const end = document.getElementById('endDate').value;
-//     const dateType = document.getElementById('dateTarget').value === 'receipt' ? 'save' : 'deposit';
-//     const searchType = document.getElementById('searchType').value;
-//     const searchText = document.getElementById('searchText').value;
-
-//     if (!start || !end) { 
-//         alert("조회 기간을 선택해주세요."); 
-//         return; 
-//     }
-
-//     gridApi.setGridOption('rowData', []);
-//     const url = `/receipt_settle_admin/?start_date=${start}&end_date=${end}&date_type=${dateType}&search_type=${searchType}&search_text=${encodeURIComponent(searchText)}`;
-
-//     fetch(url)
-//         .then(res => res.json())
-//         .then(data => {
-//             const processedData = data.map(item => ({
-//                 ...item, 
-//                 요율지원: item.요율지원 || 0,
-//                 적용요율: item.적용요율 || 0,
-//                 인센예상: item.인센예상 || 0
-//             }));
-
-//             // 1. 그리드 데이터 업데이트
-//             gridApi.setGridOption('rowData', processedData);
-            
-//             // 2. 상단 요약 업데이트 (기존 함수)
-//             if (typeof updateTopSummary === 'function') updateTopSummary(processedData);
-            
-//             // 3. 하단 통계 그래프 및 표 업데이트 (추가된 부분)
-//             updateStatistics(processedData);
-            
-//         })
-//         .catch(err => alert("로드 실패: " + err));
-// }
-
-// 실적확인 버튼 기능 최초 코드
-
-    // function onVerifyPerformance() {
-    //     const rowData = [];
-    //     gridApi.forEachNode(node => rowData.push(node.data));       
-
-    //     if (rowData.length === 0) {
-    //         alert("확인할 데이터가 없습니다.");
-    //         return;
-    //     }
-    //     const totalApplied = rowData.reduce((sum, r) => sum + (Number(r.공급가액 || 0) * Number(r.요율지원 || 0)), 0);
-    //     const totalBonwon = rowData.reduce((sum, r) => {
-    //         const applied = Number(r.공급가액 || 0) * Number(r.요율지원 || 0);
-    //         return sum + (applied * Number(r.적용요율 || 0));
-    //     }, 0);
-
-    //     document.getElementById('detail-content').innerHTML = `
-    //         <div class="alert alert-info text-start">
-    //             <h6 class="fw-bold"><i class="bi bi-check2-square"></i> 실적 가산출 결과 (총 ${rowData.length}건)</h6>
-    //             <hr>
-    //             <div class="row">
-    //                 <div class="col-md-4"><b>총 적용금액 합계:</b> ${Math.floor(totalApplied).toLocaleString()} 원</div>
-    //                 <div class="col-md-4"><b>총 본원분 합계:</b> ${Math.floor(totalBonwon).toLocaleString()} 원</div>
-    //                 <div class="col-md-4 text-danger"><b>* 화면에 표시된 요율 기준 산출값입니다.</b></div>
-    //             </div>
-    //         </div>
-    //     `;       
-
-    // }
-
-
-
-
     function onDeleteSelected() {
         const selectedNodes = gridApi.getSelectedNodes();
         if (selectedNodes.length === 0) { alert("삭제할 항목을 선택해주세요."); return; }
@@ -582,108 +467,7 @@ function onSearch() {
 const PARTNER_COMPANIES = ["현대엔지니어링", "두산건설", "두산중공업", "GS건설", "지에스건설", "극동건설", "금광기업", "남광토건", "대우건설","포스코", "가나개발", "케이티에이", "현대건설", "현대 건설", "롯데 건설", "롯데건설", "대방건설", "쌍용건설"];
 const SCAFFOLD_KEYWORDS = ["가새재", "가설받침", "수직재", "수평재", "멍에", "장선", "동바리", "비계용", "강관조인트", "연결조인트", "조립형 비계", "조입철물", "파이프서포", "파이프써포", "받침철물", "가설자재", "가세재", "가설재", "강관 조인", "강관서포", "대각재", "비계파이프", "서포트", "트러스", "수직제", "수평제", "각형강", "각관", "작업대", "작업계단", "발판", "클램프", "크램프"];
 
-// 2. [실적확인] 버튼 클릭 시 호출되는 요율 자동 적용 함수
-// [실적확인] 버튼 클릭 시 호출되는 최종 함수 (전체 버전)
-// async function onVerifyPerformance() {
-//     // 1. DB에서 매칭 정보 가져오기 (양호승 님 실장 매칭용)
-//     let managerMap = {};
-//     try {
-//         const response = await fetch('/get_manager_mappings/');
-//         managerMap = await response.json();
-//     } catch (e) {
-//         console.error("매칭 데이터를 불러오지 못했습니다.", e);
-//     }
 
-//     const rowNodes = [];
-//     gridApi.forEachNode(node => rowNodes.push(node));
-
-//     if (rowNodes.length === 0) {
-//         alert("확인할 데이터가 없습니다.");
-//         return;
-//     }
-
-//     // 2. 각 행별로 요율 계산 루프 시작
-//     rowNodes.forEach(node => {
-//         const data = node.data;
-//         const name = (data.영업담당 || "").trim();
-//         const client = (data.의뢰기관명 || "");
-//         const specimen = (data.봉인명 || "");
-//         const projectName = (data.사업명 || "").trim();
-
-//         const isPartner = PARTNER_COMPANIES.some(c => client.includes(c));
-//         const isScaffold = SCAFFOLD_KEYWORDS.some(k => specimen.includes(k));
-
-//         let rate = 0;        // 요율지원용
-//         let checkName = name; // 실무자 판정용
-
-//         // [로직 1] 요율(본원) 자동 설정: 양호승(0.35), 그 외(0.25)
-//         const bonwonRate = (name === "양호승") ? 0.35 : 0.25;
-//         node.setDataValue('요율(본원)', bonwonRate);
-
-//         // [로직 2] 양호승 님일 경우 DB 매칭 실장으로 이름 스위칭 (요율지원 계산용)
-//         if (name === "양호승") {
-//             const matchedManager = managerMap[projectName];
-//             if (matchedManager) {
-//                 checkName = matchedManager;
-//                 // node.setDataValue('현장담당', matchedManager);
-//             }
-//         }
-
-//         // [로직 3] 사용자 정의 요율 체계 적용 (checkName 기준)
-//         if (checkName === "이동규") {
-//             rate = (isScaffold || isPartner) ? 0.5 : 0.55;
-//         } else if (checkName === "홍민석") {
-//             rate = (isScaffold || isPartner) ? 0.4 : 0.6;
-//         } else if (checkName === "이은경") {
-//             rate = 0.35;
-//         } else if (checkName === "이승준") {
-//             rate = isPartner ? 0.35 : 0.5;
-//         } else if (["위재완", "엄덕용", "양지훈", "양재훈", "김은정"].includes(checkName)) {
-//             rate = 0.4;
-//         } else if (checkName === "김태식") {
-//             if (isPartner) rate = 0.4;
-//             else if (isScaffold) rate = 0.5;
-//             else rate = 0.55;
-//         } else if (checkName === "심재호") {
-//             rate = 0.3;
-//         } else if (["이우길", "박상우", "김신환", "정병철", "김충기", "설화종", "이임재"].includes(checkName)) {
-//             rate = 0.2;
-//         } else if (["김찬민", "손영배", "유영재", "임영균", "박정규", "김봉진", "장정근"].includes(checkName)) {
-//             rate = 0.3;
-//         } else if (checkName === "박찬용") {
-//             rate = 0.1;
-//         } else if (checkName === "김시완") {
-//             rate = 0.25;
-//         } else if (checkName === "조정아") {
-//             rate = 0.5;
-//         } else {
-//             rate = 0;
-//         }
-
-//         // 그리드에 요율지원 반영
-//         node.setDataValue('요율지원', rate);
-//     });
-
-//     // 3. 통계 및 하단 요약 업데이트
-//     const updatedRows = [];
-//     gridApi.forEachNode(node => updatedRows.push(node.data));
-    
-//     if (typeof updateTopSummary === 'function') {
-//         updateTopSummary(updatedRows);
-//     }
-
-//     // [금액 계산식]
-//     // 총 적용금액 = 합계(공급가액 * 요율지원)
-//     const totalApplied = updatedRows.reduce((sum, r) => sum + (Number(r.공급가액 || 0) * Number(r.요율지원 || 0)), 0);
-//     // 총 본원분 합계 = 합계(공급가액 * 요율(본원))
-//     const totalBonwon = updatedRows.reduce((sum, r) => {
-//         const supplyPrice = Number(r.공급가액 || 0);
-//         const bonRate = Number(r['요율(본원)'] || 0);
-//         return sum + (supplyPrice * bonRate);
-//     }, 0);
-
-//     alert("실적 확인 및 요율 적용이 완료되었습니다.");
-// }
 
 async function onVerifyPerformance() {
     // 1. DB에서 매칭 정보 가져오기 (양호승 님 실장 매칭용)
@@ -742,7 +526,7 @@ async function onVerifyPerformance() {
             rate = 0.35;
         } else if (checkName === "이승준") {
             rate = isPartner ? 0.35 : 0.5;
-        } else if (["위재완", "엄덕용", "양지훈", "양재훈", "김은정"].includes(checkName)) {
+        } else if (["위재완", "엄덕용", "양지훈", "양재훈", "김은정", "박주혁"].includes(checkName)) {
             rate = 0.4;
         } else if (checkName === "김태식") {
             if (isPartner) rate = 0.4;
@@ -750,13 +534,13 @@ async function onVerifyPerformance() {
             else rate = 0.55;
         } else if (checkName === "심재호") {
             rate = 0.3;
-        } else if (["이우길", "박상우", "김신환", "정병철", "김충기", "설화종", "이임재"].includes(checkName)) {
+        } else if (["이우길", "박상우", "김신환", "정병철", "김충기", "설화종", "이임재", "이학규"].includes(checkName)) {
             rate = 0.2;
         } else if (["김찬민", "손영배", "유영재", "임영균", "박정규", "김봉진", "장정근"].includes(checkName)) {
             rate = 0.3;
         } else if (checkName === "박찬용") {
             rate = 0.1;
-        } else if (checkName === "김시완") {
+        } else if (checkName === "김시완","김신환") {
             rate = 0.25;
         } else if (checkName === "조정아") {
             rate = 0.5;
