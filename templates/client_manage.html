@@ -1,0 +1,589 @@
+{% extends "base.html" %}
+{% block content %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+
+<style>
+    .client-table th {
+        background-color: #f8f9fa;
+        text-align: center;
+        vertical-align: middle;
+        font-size: 0.85rem;
+        white-space: nowrap;
+    }
+    .client-table td {
+        vertical-align: middle;
+        padding: 8px;
+        font-size: 0.85rem;
+    }
+    .client-row {
+        cursor: pointer;
+    }
+    .consult-content-cell {
+        white-space: pre-wrap;
+        text-align: left;
+        line-height: 1.45;
+    }
+</style>
+
+<div class="container-fluid py-4 px-4">
+    <div class="bg-white p-4 rounded shadow-sm border">
+
+        <!-- 상단 헤더 & 신규 등록 버튼 -->
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+            <div>
+                <h4 class="fw-bold text-primary m-0">거래처 관리</h4>
+                <small class="text-muted">* 행을 클릭하거나 [상담] 버튼을 누르면 해당 현장의 상담내역을 기록하고 조회할 수 있습니다.</small>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm fw-bold px-3" onclick="openClientRegModal()">
+                + 신규 거래처 등록
+            </button>
+        </div>
+
+        <!-- 검색 및 필터 바 -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light p-2 px-3 rounded border mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <select id="filter-site-type" class="form-select form-select-sm" style="width: 130px;" onchange="renderClientTable()">
+                    <option value="">전체 구분</option>
+                    <option value="본원현장">본원현장</option>
+                    <option value="지원">지원</option>
+                    <option value="기타">기타</option>
+                </select>
+                <input type="text" id="search-client-keyword" class="form-control form-control-sm" style="width: 320px;"
+                       placeholder="지역 / 시공사 / 현장명 / 의뢰인 / 연락처 검색" oninput="renderClientTable()">
+                <button type="button" class="btn btn-outline-secondary btn-sm px-2" onclick="resetSearch()">초기화</button>
+            </div>
+            <div class="small fw-bold text-secondary">
+                등록된 거래처: <span id="total-client-count" class="text-primary">0</span>건
+            </div>
+        </div>
+
+        <!-- 거래처 목록 테이블 -->
+        <div class="table-responsive border rounded">
+            <table class="table table-bordered table-hover client-table text-center mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 50px;">No</th>
+                        <th style="width: 85px;">구분</th>
+                        <th style="width: 95px;">지역</th>
+                        <th style="width: 180px;">시공사</th>
+                        <th>현장명</th>
+                        <th style="width: 145px;">의뢰인(1)</th>
+                        <th style="width: 145px;">의뢰인(2)</th>
+                        <th style="width: 145px;">의뢰인(3)</th>
+                        <th style="width: 165px;">관리</th>
+                    </tr>
+                </thead>
+                <tbody id="client-tbody"></tbody>
+            </table>
+        </div>
+
+    </div>
+</div>
+
+<!-- =========================================================
+     모달 1: 거래처 신규 등록 / 수정 모달 (지역 입력 포함)
+========================================================= -->
+<div class="modal fade" id="clientRegModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-primary" id="reg-modal-title">신규 거래처 등록</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small mb-1">구분 <span class="text-danger">*</span></label>
+                        <select id="m-site-type" class="form-select form-select-sm" onchange="toggleCustomType()">
+                            <option value="본원현장">본원현장</option>
+                            <option value="지원">지원</option>
+                            <option value="기타">기타 (직접입력)</option>
+                        </select>
+                        <input type="text" id="m-site-type-custom" class="form-control form-control-sm mt-1" placeholder="구분 입력" style="display: none;">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">시공사 <span class="text-danger">*</span></label>
+                        <input type="text" id="m-builder" class="form-control form-control-sm" placeholder="시공사명 입력">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small mb-1">지역</label>
+                        <input type="text" id="m-region" class="form-control form-control-sm" placeholder="예: 수원">
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label fw-bold small mb-1">현장명 <span class="text-danger">*</span></label>
+                        <input type="text" id="m-site" class="form-control form-control-sm" placeholder="현장명 입력">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">의뢰인(1)</label>
+                        <input type="text" id="m-mgr1" class="form-control form-control-sm" placeholder="성명">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">의뢰인(1) 연락처</label>
+                        <input type="text" id="m-tel1" class="form-control form-control-sm" placeholder="010-0000-0000">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">의뢰인(2)</label>
+                        <input type="text" id="m-mgr2" class="form-control form-control-sm" placeholder="성명">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">의뢰인(2) 연락처</label>
+                        <input type="text" id="m-tel2" class="form-control form-control-sm" placeholder="010-0000-0000">
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">의뢰인(3)</label>
+                        <input type="text" id="m-mgr3" class="form-control form-control-sm" placeholder="성명">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small mb-1">의뢰인(3) 연락처</label>
+                        <input type="text" id="m-tel3" class="form-control form-control-sm" placeholder="010-0000-0000">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">닫기</button>
+                <button type="button" class="btn btn-primary btn-sm fw-bold px-4" onclick="saveClientData()">저장하기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- =========================================================
+     모달 2: 거래처별 상담내용 기록 및 이력 조회 모달
+========================================================= -->
+<div class="modal fade" id="consultModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white py-2">
+                <h6 class="modal-title fw-bold">거래처 상담내용 기록 및 이력</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" id="consult-client-id">
+
+                <!-- 선택된 거래처 요약 정보 -->
+                <div class="p-3 bg-light rounded border mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                        <div>
+                            <span class="badge bg-primary me-1" id="consult-site-type">-</span>
+                            <span class="badge bg-info text-dark me-1" id="consult-region" style="display: none;">-</span>
+                            <span class="fw-bold text-dark fs-6" id="consult-builder-site">-</span>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="switchToEditFromConsult()">
+                            거래처 정보 수정
+                        </button>
+                    </div>
+                    <div class="small text-secondary mt-1" id="consult-contacts-info">-</div>
+                </div>
+
+                <!-- 새 상담내용 입력 영역 -->
+                <div class="p-3 border rounded mb-4">
+                    <div class="fw-bold small text-primary mb-2">+ 새 상담내용 기록</div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold mb-1">상담일자 <span class="text-danger">*</span></label>
+                            <input type="date" id="consult-date" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold mb-1">상담자 / 상대방</label>
+                            <input type="text" id="consult-manager" class="form-control form-control-sm" placeholder="예: 김태환 / 현장소장">
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end justify-content-end">
+                            <button type="button" class="btn btn-success btn-sm fw-bold px-4" onclick="saveConsultation()">
+                                상담내용 저장
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <textarea id="consult-content" class="form-control form-control-sm" rows="3" placeholder="통화 내역, 공시체 수거 일정, 견적 및 시험 협의 내용 등을 기록하세요."></textarea>
+                    </div>
+                </div>
+
+                <!-- 누적 상담 이력 목록 -->
+                <div class="fw-bold small text-dark mb-2">
+                    누적 상담 이력 (총 <span id="consult-count" class="text-primary">0</span>건)
+                </div>
+                <div class="table-responsive border rounded" style="max-height: 300px; overflow-y: auto;">
+                    <table class="table table-sm table-bordered table-hover text-center align-middle mb-0" style="font-size: 0.83rem;">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th style="width: 110px;">상담일자</th>
+                                <th style="width: 140px;">상담자/상대방</th>
+                                <th>상담내용</th>
+                                <th style="width: 130px;">등록일시</th>
+                                <th style="width: 55px;">삭제</th>
+                            </tr>
+                        </thead>
+                        <tbody id="consult-list-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">닫기</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let allClients = [];
+    const PRESET_TYPES = ["본원현장", "지원"];
+    let regModalObj = null;
+    let consultModalObj = null;
+
+    document.addEventListener("DOMContentLoaded", function() {
+        const regEl = document.getElementById('clientRegModal');
+        if (regEl) regModalObj = new bootstrap.Modal(regEl);
+
+        const conEl = document.getElementById('consultModal');
+        if (conEl) consultModalObj = new bootstrap.Modal(conEl);
+
+        fetchAllClients();
+    });
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function fetchAllClients() {
+        try {
+            const res = await fetch('/api/specimen/clients/');
+            const data = await res.json();
+            if (data.status === 'success') {
+                allClients = data.pairs || [];
+                renderClientTable();
+            }
+        } catch (err) {
+            console.error("거래처 목록 조회 오류:", err);
+        }
+    }
+
+    function resetSearch() {
+        document.getElementById('filter-site-type').value = '';
+        document.getElementById('search-client-keyword').value = '';
+        renderClientTable();
+    }
+
+    function renderClientTable() {
+        const typeFilter = document.getElementById('filter-site-type').value;
+        const kw = (document.getElementById('search-client-keyword').value || '').trim().toLowerCase();
+        const tbody = document.getElementById('client-tbody');
+
+        const filtered = allClients.filter(c => {
+            if (typeFilter) {
+                if (typeFilter === '기타') {
+                    if (PRESET_TYPES.includes(c.site_type)) return false;
+                } else if (c.site_type !== typeFilter) {
+                    return false;
+                }
+            }
+            if (!kw) return true;
+            return [
+                c.site_type, c.region, c.builder, c.site,
+                c.site_manager, c.site_manager_tel,
+                c.quality_manager, c.quality_manager_tel,
+                c.sebal_manager, c.sebal_manager_tel
+            ].some(v => (v || '').toLowerCase().includes(kw));
+        });
+
+        document.getElementById('total-client-count').textContent = filtered.length;
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="text-muted py-4">조회된 거래처가 없습니다.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map((c, idx) => `
+            <tr class="client-row" onclick="openConsultModal(${c.id})">
+                <td class="fw-bold text-secondary">${idx + 1}</td>
+                <td>
+                    <span class="badge ${c.site_type === '본원현장' ? 'bg-primary' : (c.site_type === '지원' ? 'bg-success' : 'bg-secondary')}">
+                        ${escapeHtml(c.site_type)}
+                    </span>
+                </td>
+                <td class="fw-bold text-dark">${escapeHtml(c.region || '-')}</td>
+                <td class="fw-bold text-start">${escapeHtml(c.builder)}</td>
+                <td class="text-start">${escapeHtml(c.site)}</td>
+                <td>${escapeHtml(c.site_manager)}<br><small class="text-muted">${escapeHtml(c.site_manager_tel)}</small></td>
+                <td>${escapeHtml(c.quality_manager)}<br><small class="text-muted">${escapeHtml(c.quality_manager_tel)}</small></td>
+                <td>${escapeHtml(c.sebal_manager)}<br><small class="text-muted">${escapeHtml(c.sebal_manager_tel)}</small></td>
+                <td onclick="event.stopPropagation();">
+                    <button type="button" class="btn btn-sm btn-outline-dark py-0 px-2" onclick="openConsultModal(${c.id})">상담</button>
+                    <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="openClientRegModal(${c.id})">수정</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteClient(${c.id})">삭제</button>
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    // =========================================================
+    // 모달 1: 거래처 등록 / 수정 모달 제어
+    // =========================================================
+    function toggleCustomType() {
+        const sel = document.getElementById('m-site-type');
+        const customInput = document.getElementById('m-site-type-custom');
+        if (sel.value === '기타') {
+            customInput.style.display = 'block';
+            customInput.focus();
+        } else {
+            customInput.style.display = 'none';
+            customInput.value = '';
+        }
+    }
+
+    function setSiteTypeValue(val) {
+        const sel = document.getElementById('m-site-type');
+        const customInput = document.getElementById('m-site-type-custom');
+        const clean = (val || '본원현장').trim();
+
+        if (PRESET_TYPES.includes(clean)) {
+            sel.value = clean;
+            customInput.style.display = 'none';
+            customInput.value = '';
+        } else {
+            sel.value = '기타';
+            customInput.style.display = 'block';
+            customInput.value = clean;
+        }
+    }
+
+    function openClientRegModal(id = null) {
+        if (id) {
+            const item = allClients.find(c => c.id === id);
+            if (!item) return;
+            document.getElementById('reg-modal-title').textContent = '거래처 정보 수정';
+            setSiteTypeValue(item.site_type);
+            document.getElementById('m-region').value = item.region || '';
+            document.getElementById('m-builder').value = item.builder || '';
+            document.getElementById('m-site').value = item.site || '';
+            document.getElementById('m-mgr1').value = item.site_manager || '';
+            document.getElementById('m-tel1').value = item.site_manager_tel || '';
+            document.getElementById('m-mgr2').value = item.quality_manager || '';
+            document.getElementById('m-tel2').value = item.quality_manager_tel || '';
+            document.getElementById('m-mgr3').value = item.sebal_manager || '';
+            document.getElementById('m-tel3').value = item.sebal_manager_tel || '';
+        } else {
+            document.getElementById('reg-modal-title').textContent = '신규 거래처 등록';
+            setSiteTypeValue('본원현장');
+            document.getElementById('m-region').value = '';
+            document.getElementById('m-builder').value = '';
+            document.getElementById('m-site').value = '';
+            document.getElementById('m-mgr1').value = '';
+            document.getElementById('m-tel1').value = '';
+            document.getElementById('m-mgr2').value = '';
+            document.getElementById('m-tel2').value = '';
+            document.getElementById('m-mgr3').value = '';
+            document.getElementById('m-tel3').value = '';
+        }
+        if (regModalObj) regModalObj.show();
+    }
+
+    async function saveClientData() {
+        const selType = document.getElementById('m-site-type').value;
+        const customType = document.getElementById('m-site-type-custom').value.trim();
+        const finalType = selType === '기타' ? (customType || '기타') : selType;
+
+        const payload = {
+            site_type: finalType,
+            region: document.getElementById('m-region').value.trim(),
+            builder_name: document.getElementById('m-builder').value.trim(),
+            site_name: document.getElementById('m-site').value.trim(),
+            site_manager: document.getElementById('m-mgr1').value.trim(),
+            site_manager_tel: document.getElementById('m-tel1').value.trim(),
+            quality_manager: document.getElementById('m-mgr2').value.trim(),
+            quality_manager_tel: document.getElementById('m-tel2').value.trim(),
+            sebal_manager: document.getElementById('m-mgr3').value.trim(),
+            sebal_manager_tel: document.getElementById('m-tel3').value.trim(),
+        };
+
+        if (!payload.builder_name || !payload.site_name) {
+            alert("시공사와 현장명은 필수 입력입니다.");
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/specimen/clients/save/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                alert(data.message);
+                if (regModalObj) regModalObj.hide();
+                await fetchAllClients();
+            } else {
+                alert("저장 실패: " + data.message);
+            }
+        } catch (err) {
+            alert("통신 오류: " + err.message);
+        }
+    }
+
+    async function deleteClient(id) {
+        if (!confirm("선택한 거래처를 삭제하시겠습니까?\n(해당 거래처의 상담내역도 함께 삭제됩니다.)")) return;
+        try {
+            const res = await fetch('/api/specimen/clients/delete/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ id: id })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                await fetchAllClients();
+            } else {
+                alert("삭제 실패: " + data.message);
+            }
+        } catch (err) {
+            alert("통신 오류: " + err.message);
+        }
+    }
+
+    // =========================================================
+    // 모달 2: 거래처 상담내역 모달 제어
+    // =========================================================
+    async function openConsultModal(clientId) {
+        const item = allClients.find(c => c.id === clientId);
+        if (!item) return;
+
+        document.getElementById('consult-client-id').value = item.id;
+        document.getElementById('consult-site-type').textContent = item.site_type || '-';
+
+        const regionBadge = document.getElementById('consult-region');
+        if (item.region) {
+            regionBadge.textContent = item.region;
+            regionBadge.style.display = 'inline-block';
+        } else {
+            regionBadge.style.display = 'none';
+        }
+
+        document.getElementById('consult-builder-site').textContent = `[${item.builder}] ${item.site}`;
+
+        const c1 = item.site_manager ? `의뢰인(1): ${item.site_manager} (${item.site_manager_tel || '-'})` : '';
+        const c2 = item.quality_manager ? `의뢰인(2): ${item.quality_manager} (${item.quality_manager_tel || '-'})` : '';
+        const c3 = item.sebal_manager ? `의뢰인(3): ${item.sebal_manager} (${item.sebal_manager_tel || '-'})` : '';
+        const contactsText = [c1, c2, c3].filter(Boolean).join('  |  ') || '등록된 의뢰인 연락처가 없습니다.';
+        document.getElementById('consult-contacts-info').textContent = contactsText;
+
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        document.getElementById('consult-date').value = todayStr;
+        document.getElementById('consult-manager').value = '';
+        document.getElementById('consult-content').value = '';
+
+        await loadConsultations(item.id);
+        if (consultModalObj) consultModalObj.show();
+    }
+
+    function switchToEditFromConsult() {
+        const clientId = Number(document.getElementById('consult-client-id').value);
+        if (consultModalObj) consultModalObj.hide();
+        openClientRegModal(clientId);
+    }
+
+    async function loadConsultations(clientId) {
+        const tbody = document.getElementById('consult-list-tbody');
+        tbody.innerHTML = '<tr><td colspan="5" class="text-muted py-3">불러오는 중...</td></tr>';
+
+        try {
+            const res = await fetch(`/api/clients/consultations/?client_id=${clientId}`);
+            const data = await res.json();
+            if (data.status === 'success') {
+                const list = data.consultations || [];
+                document.getElementById('consult-count').textContent = list.length;
+
+                if (list.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="text-muted py-4">기록된 상담내역이 없습니다.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = list.map(row => `
+                    <tr>
+                        <td class="fw-bold">${escapeHtml(row.consult_date)}</td>
+                        <td>${escapeHtml(row.manager_name || '-')}</td>
+                        <td class="consult-content-cell">${escapeHtml(row.content)}</td>
+                        <td class="text-muted small">${escapeHtml(row.created_at)}</td>
+                        <td>
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteConsultation(${row.id})">×</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        } catch (err) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-danger py-3">조회 중 오류가 발생했습니다.</td></tr>';
+        }
+    }
+
+    async function saveConsultation() {
+        const clientId = document.getElementById('consult-client-id').value;
+        const consultDate = document.getElementById('consult-date').value;
+        const managerName = document.getElementById('consult-manager').value.trim();
+        const content = document.getElementById('consult-content').value.trim();
+
+        if (!consultDate || !content) {
+            alert("상담일자와 상담내용을 입력해 주세요.");
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/clients/consultations/save/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({
+                    client_id: clientId,
+                    consult_date: consultDate,
+                    manager_name: managerName,
+                    content: content
+                })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                document.getElementById('consult-manager').value = '';
+                document.getElementById('consult-content').value = '';
+                await loadConsultations(clientId);
+            } else {
+                alert("저장 실패: " + data.message);
+            }
+        } catch (err) {
+            alert("통신 오류: " + err.message);
+        }
+    }
+
+    async function deleteConsultation(consultId) {
+        if (!confirm("이 상담내역을 삭제하시겠습니까?")) return;
+        const clientId = document.getElementById('consult-client-id').value;
+
+        try {
+            const res = await fetch('/api/clients/consultations/delete/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({ id: consultId })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                await loadConsultations(clientId);
+            } else {
+                alert("삭제 실패: " + data.message);
+            }
+        } catch (err) {
+            alert("통신 오류: " + err.message);
+        }
+    }
+</script>
+{% endblock %}

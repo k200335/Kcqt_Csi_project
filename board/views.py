@@ -4786,9 +4786,304 @@ def export_calibration_excel(request):
     return HttpResponse("잘못된 접근입니다.", status=400)
     
     
-    
-    
-    
     # ----------------------여기부터 교정성적서 보정------------end
+
+
+
+
+    # ----------------------여기부터 공시체 관리대장------------start
+
+# 공시체 관리대장 메인 화면
+# 1. 거래처 마스터(client_sites) 목록 조회 (구분 포함)
+def specimen_main(request):
+    return render(request, 'specimen.html')
+
+# 1. 거래처 전체 목록 조회 (region 포함)
+def get_specimen_clients(request):
+    try:
+        with connections['default'].cursor() as cursor:
+            cursor.execute("""
+                SELECT id, site_type, region, builder_name, site_name,
+                       site_manager, site_manager_tel,
+                       quality_manager, quality_manager_tel,
+                       sebal_manager, sebal_manager_tel
+                FROM client_sites
+                ORDER BY builder_name ASC, site_name ASC
+            """)
+            pairs = []
+            for r in cursor.fetchall():
+                pairs.append({
+                    'id': r[0],
+                    'site_type': r[1] or '본원현장',
+                    'region': r[2] or '',
+                    'builder': r[3] or '',
+                    'site': r[4] or '',
+                    'site_manager': r[5] or '',
+                    'site_manager_tel': r[6] or '',
+                    'quality_manager': r[7] or '',
+                    'quality_manager_tel': r[8] or '',
+                    'sebal_manager': r[9] or '',
+                    'sebal_manager_tel': r[10] or '',
+                })
+        return JsonResponse({'status': 'success', 'pairs': pairs})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+
+# 2. 거래처 신규 등록 / 수정 저장 (region 포함)
+@csrf_exempt
+def save_client_site(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST 요청만 허용됩니다.'})
+    try:
+        data = json.loads(request.body)
+        site_type = (data.get('site_type') or '본원현장').strip()
+        region = (data.get('region') or '').strip()
+        builder_name = (data.get('builder_name') or '').strip()
+        site_name = (data.get('site_name') or '').strip()
+        site_manager = (data.get('site_manager') or '').strip()
+        site_manager_tel = (data.get('site_manager_tel') or '').strip()
+        quality_manager = (data.get('quality_manager') or '').strip()
+        quality_manager_tel = (data.get('quality_manager_tel') or '').strip()
+        sebal_manager = (data.get('sebal_manager') or '').strip()
+        sebal_manager_tel = (data.get('sebal_manager_tel') or '').strip()
+
+        if not builder_name or not site_name:
+            return JsonResponse({'status': 'error', 'message': '시공사와 현장명은 필수입니다.'})
+
+        with connections['default'].cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO client_sites (
+                    site_type, region, builder_name, site_name,
+                    site_manager, site_manager_tel,
+                    quality_manager, quality_manager_tel,
+                    sebal_manager, sebal_manager_tel
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON DUPLICATE KEY UPDATE
+                    site_type = VALUES(site_type),
+                    region = VALUES(region),
+                    site_manager = VALUES(site_manager),
+                    site_manager_tel = VALUES(site_manager_tel),
+                    quality_manager = VALUES(quality_manager),
+                    quality_manager_tel = VALUES(quality_manager_tel),
+                    sebal_manager = VALUES(sebal_manager),
+                    sebal_manager_tel = VALUES(sebal_manager_tel)
+            """, [
+                site_type, region, builder_name, site_name,
+                site_manager, site_manager_tel,
+                quality_manager, quality_manager_tel,
+                sebal_manager, sebal_manager_tel
+            ])
+
+        return JsonResponse({'status': 'success', 'message': '거래처 정보가 저장되었습니다.'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+@csrf_exempt
+def delete_client_site(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': '잘못된 요청입니다.'})
+    try:
+        data = json.loads(request.body)
+        client_id = data.get('id')
+        if not client_id:
+            return JsonResponse({'status': 'error', 'message': '삭제할 대상 ID가 없습니다.'})
+
+        with connections['default'].cursor() as cursor:
+            cursor.execute("DELETE FROM client_sites WHERE id = %s", [client_id])
+        return JsonResponse({'status': 'success', 'message': '거래처가 삭제되었습니다.'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+@csrf_exempt
+def save_specimen_records(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': '잘못된 요청입니다.'})
+    try:
+        data = json.loads(request.body)
+        records = data.get('records', [])
+        if not records:
+            return JsonResponse({'status': 'error', 'message': '저장할 데이터가 없습니다.'})
+
+        with connections['default'].cursor() as cursor:
+            for item in records:
+                rec_id = item.get('id')
+                builder = item.get('builder_name', '').strip()
+                site = item.get('site_name', '').strip()
+
+                if builder and site:
+                    cursor.execute("""
+                        INSERT IGNORE INTO client_sites (site_type, builder_name, site_name)
+                        VALUES ('본원현장', %s, %s)
+                    """, [builder, site])
+
+                params = [
+                    item.get('team_name', ''),
+                    item.get('tester_name', ''),
+                    item.get('test_date') or None,
+                    builder,
+                    site,
+                    item.get('confirm_date') or None,
+                    item.get('receipt_date') or None,
+                ]
+                if rec_id:
+                    cursor.execute("""
+                        UPDATE specimen_records
+                        SET team_name=%s, tester_name=%s, test_date=%s,
+                            builder_name=%s, site_name=%s, confirm_date=%s, receipt_date=%s
+                        WHERE id=%s
+                    """, params + [rec_id])
+                else:
+                    cursor.execute("""
+                        INSERT INTO specimen_records
+                        (team_name, tester_name, test_date, builder_name, site_name, confirm_date, receipt_date)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """, params)
+
+        return JsonResponse({'status': 'success', 'message': f'{len(records)}건이 저장되었습니다.'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+# 4. 공시체 관리대장 DB 목록 불러오기 (날짜 / 시공사 / 현장명 검색 필터 지원)
+def get_specimen_records(request):
+    try:
+        start_date = request.GET.get('start_date', '').strip()
+        end_date = request.GET.get('end_date', '').strip()
+        search_type = request.GET.get('search_type', 'all').strip()
+        keyword = request.GET.get('keyword', '').strip()
+
+        where_clauses = []
+        params = []
+
+        # 시험일 기간 검색
+        if start_date:
+            where_clauses.append("test_date >= %s")
+            params.append(start_date)
+        if end_date:
+            where_clauses.append("test_date <= %s")
+            params.append(end_date)
+
+        # 시공사 / 현장명 검색
+        if keyword:
+            like_kw = f"%{keyword}%"
+            if search_type == 'builder':
+                where_clauses.append("builder_name LIKE %s")
+                params.append(like_kw)
+            elif search_type == 'site':
+                where_clauses.append("site_name LIKE %s")
+                params.append(like_kw)
+            else:  # 'all' (시공사 + 현장명 동시 검색)
+                where_clauses.append("(builder_name LIKE %s OR site_name LIKE %s)")
+                params.extend([like_kw, like_kw])
+
+        where_sql = ("WHERE " + " AND ".join(where_clauses)) if where_clauses else ""
+
+        query = f"""
+            SELECT id, team_name, tester_name, test_date,
+                   builder_name, site_name, confirm_date, receipt_date
+            FROM specimen_records
+            {where_sql}
+            ORDER BY id DESC
+            LIMIT 300
+        """
+
+        with connections['default'].cursor() as cursor:
+            cursor.execute(query, params)
+            rows = []
+            for r in cursor.fetchall():
+                rows.append({
+                    'id': r[0],
+                    'team_name': r[1] or '',
+                    'tester_name': r[2] or '',
+                    'test_date': r[3].strftime('%Y-%m-%d') if r[3] else '',
+                    'builder_name': r[4] or '',
+                    'site_name': r[5] or '',
+                    'confirm_date': r[6].strftime('%Y-%m-%d') if r[6] else '',
+                    'receipt_date': r[7].strftime('%Y-%m-%d') if r[7] else '',
+                })
+        return JsonResponse({'status': 'success', 'records': rows})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+    
+    # ----------------------여기까지 공시체 관리대장------------end
+
+
+# ----------------------여기부터 거래처관리------------start
+
+
+def client_manage_main(request):
+    return render(request, 'client_manage.html')
+
+
+# 1. 특정 거래처의 상담내역 목록 조회
+def get_client_consultations(request):
+    client_id = request.GET.get('client_id')
+    if not client_id:
+        return JsonResponse({'status': 'error', 'message': '거래처 ID가 필요합니다.'})
+    try:
+        with connections['default'].cursor() as cursor:
+            cursor.execute("""
+                SELECT id, consult_date, manager_name, content, created_at
+                FROM client_consultations
+                WHERE client_id = %s
+                ORDER BY consult_date DESC, id DESC
+            """, [client_id])
+            rows = []
+            for r in cursor.fetchall():
+                rows.append({
+                    'id': r[0],
+                    'consult_date': r[1].strftime('%Y-%m-%d') if r[1] else '',
+                    'manager_name': r[2] or '',
+                    'content': r[3] or '',
+                    'created_at': r[4].strftime('%Y-%m-%d %H:%M') if r[4] else '',
+                })
+        return JsonResponse({'status': 'success', 'consultations': rows})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+
+# 2. 상담내역 저장
+@csrf_exempt
+def save_client_consultation(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST 요청만 허용됩니다.'})
+    try:
+        data = json.loads(request.body)
+        client_id = data.get('client_id')
+        consult_date = data.get('consult_date')
+        manager_name = (data.get('manager_name') or '').strip()
+        content = (data.get('content') or '').strip()
+
+        if not client_id or not consult_date or not content:
+            return JsonResponse({'status': 'error', 'message': '상담일자 및 상담내용은 필수입니다.'})
+
+        with connections['default'].cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO client_consultations (client_id, consult_date, manager_name, content)
+                VALUES (%s, %s, %s, %s)
+            """, [client_id, consult_date, manager_name, content])
+
+        return JsonResponse({'status': 'success', 'message': '상담내용이 저장되었습니다.'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+
+# 3. 상담내역 삭제
+@csrf_exempt
+def delete_client_consultation(request):
+    if request.method != 'POST':
+        return JsonResponse({'status': 'error', 'message': 'POST 요청만 허용됩니다.'})
+    try:
+        data = json.loads(request.body)
+        consult_id = data.get('id')
+        with connections['default'].cursor() as cursor:
+            cursor.execute("DELETE FROM client_consultations WHERE id = %s", [consult_id])
+        return JsonResponse({'status': 'success', 'message': '상담내용이 삭제되었습니다.'})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
+
+# ----------------------여기까지 거래처관리------------end
         
 

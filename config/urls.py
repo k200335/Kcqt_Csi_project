@@ -239,7 +239,19 @@ urlpatterns = [
         name='export_calibration_excel',
     ),
 
+path('specimen/', views.specimen_main, name='specimen_main'),
 
+path('api/specimen/clients/delete/', views.delete_client_site, name='delete_client_site'),
+path('api/specimen/clients/', views.get_specimen_clients, name='get_specimen_clients'),
+path('api/specimen/clients/save/', views.save_client_site, name='save_client_site'),
+path('api/specimen/save/', views.save_specimen_records, name='save_specimen_records'),
+path('api/specimen/list/', views.get_specimen_records, name='get_specimen_records'),
+
+path('clients/', views.client_manage_main, name='client_manage_main'),
+
+path('api/clients/consultations/', views.get_client_consultations, name='get_client_consultations'),
+path('api/clients/consultations/save/', views.save_client_consultation, name='save_client_consultation'),
+path('api/clients/consultations/delete/', views.delete_client_consultation, name='delete_client_consultation'),
 
 ]
 # 아래 내용을 반드시 추가
