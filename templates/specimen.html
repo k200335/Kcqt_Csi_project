@@ -84,7 +84,7 @@
                 <div>
                     <h4 class="fw-bold text-primary mb-1">공시체 관리 대장</h4>
                     <p class="text-muted small mb-0">
-                        * 시공사 또는 현장명 중 하나만 선택하면 기존 거래처가 자동 매칭되며, 신규 입력 후 저장 시 거래처 DB에도 자동 등록됩니다.
+- 시공사 또는 현장명 중 하나만 선택하면 기존 거래처가 자동 매칭되며, 신규 입력 후 저장 시 거래처 DB에도 자동 등록됩니다.
                     </p>
                 </div>
                 <div class="d-flex gap-2">
@@ -268,13 +268,8 @@
 </div>
 
 <script>
-    // 팀별 시험자 매핑 데이터
-    const TEAM_TESTERS = {
-        "1팀": ["이상원", "최동우", "장성호", "민경인"],
-        "2팀": ["이기택", "김기성", "최인규", "이정훈", "한영진", "배한성"],
-        "3팀": ["김태환", "김태관", "정지훈", "허윤석", "박상현", "양지환", "박상현(주임)"],
-        "4팀": ["최재경", "엄성진", "고영준"]
-    };
+    // 고정 시험자 목록
+    const TESTERS = ["위재완", "김태환", "권석규", "양지훈", "장재민", "채병훈", "기타"];
 
     const PRESET_SITE_TYPES = ["본원현장", "지원"];
     let clientPairs = [];
@@ -568,6 +563,8 @@
         }
         daysHtml += '</div>';
 
+        const testerOptionsHtml = TESTERS.map(name => `<option value="${name}">${name}</option>`).join('');
+
         tr.innerHTML = `
             <td class="row-no fw-bold text-secondary">${rowIndex}</td>
             <td>
@@ -580,9 +577,11 @@
                 </select>
             </td>
             <td>
-                <select class="form-select form-select-sm tester-select">
+                <select class="form-select form-select-sm tester-select" onchange="onTesterChange(this)">
                     <option value="">선택</option>
+                    ${testerOptionsHtml}
                 </select>
+                <input type="text" class="form-control form-control-sm mt-1 tester-custom" placeholder="시험자명 입력" style="display: none;">
             </td>
             <td>
                 <input type="date" class="form-control form-control-sm test-date" value="${data.test_date || ''}" onchange="onTestDateChange(this)">
@@ -615,7 +614,23 @@
         if (data.team_name) {
             const teamSelect = tr.querySelector('.team-select');
             teamSelect.value = data.team_name;
-            onTeamChange(teamSelect, data.tester_name || '');
+            onTeamChange(teamSelect);
+        }
+
+        if (data.tester_name) {
+            const testerSelect = tr.querySelector('.tester-select');
+            const testerCustom = tr.querySelector('.tester-custom');
+            const cleanTester = data.tester_name.trim();
+
+            if (TESTERS.includes(cleanTester) && cleanTester !== '기타') {
+                testerSelect.value = cleanTester;
+                testerCustom.style.display = 'none';
+                testerCustom.value = '';
+            } else {
+                testerSelect.value = '기타';
+                testerCustom.style.display = 'block';
+                testerCustom.value = cleanTester === '기타' ? '' : cleanTester;
+            }
         }
 
         if (data.test_date && !data.confirm_date) {
@@ -633,26 +648,24 @@
         });
     }
 
-    function onTeamChange(selectEl, selectedTester = '') {
+    function onTeamChange(selectEl) {
         const team = selectEl.value;
-        const row = selectEl.closest('tr');
-        const testerSelect = row.querySelector('.tester-select');
-
         selectEl.classList.remove('team-1', 'team-2', 'team-3', 'team-4');
         if (team === '1팀') selectEl.classList.add('team-1');
         else if (team === '2팀') selectEl.classList.add('team-2');
         else if (team === '3팀') selectEl.classList.add('team-3');
         else if (team === '4팀') selectEl.classList.add('team-4');
+    }
 
-        testerSelect.innerHTML = '<option value="">선택</option>';
-        if (TEAM_TESTERS[team]) {
-            TEAM_TESTERS[team].forEach(name => {
-                const opt = document.createElement('option');
-                opt.value = name;
-                opt.textContent = name;
-                if (name === selectedTester) opt.selected = true;
-                testerSelect.appendChild(opt);
-            });
+    function onTesterChange(selectEl) {
+        const row = selectEl.closest('tr');
+        const customInput = row.querySelector('.tester-custom');
+        if (selectEl.value === '기타') {
+            customInput.style.display = 'block';
+            customInput.focus();
+        } else {
+            customInput.style.display = 'none';
+            customInput.value = '';
         }
     }
 
@@ -788,7 +801,10 @@
 
         rows.forEach(row => {
             const team = row.querySelector('.team-select').value;
-            const tester = row.querySelector('.tester-select').value;
+            const testerSelectVal = row.querySelector('.tester-select').value;
+            const testerCustomVal = row.querySelector('.tester-custom').value.trim();
+            const tester = testerSelectVal === '기타' ? (testerCustomVal || '기타') : testerSelectVal;
+
             const testDate = row.querySelector('.test-date').value;
             const builder = row.querySelector('.builder-name').value.trim();
             const site = row.querySelector('.site-name').value.trim();

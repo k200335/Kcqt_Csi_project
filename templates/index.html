@@ -122,7 +122,7 @@
             </li>
 
             <li class="nav-item">
-                <a class="nav-link" href="#" onclick="checkLogin('/clients/')">거래처관리</a>
+                <a class="nav-link" href="#" onclick="checkAdminAccess('/clients/')">거래처관리</a>
             </li>
             
             <li class="nav-item">
@@ -569,7 +569,8 @@ function checkAdminAccess(url) {
     const currentUserId = "{{ user.username }}"; // 현재 로그인한 아이디
     
     // 2. 허용된 아이디 리스트
-    const allowedIds = ["admin_work", "admin_home","안월숙","서버확인중","kcqt","silveryasiro","dainty50","ARCHI","pjh0210"];
+    //const allowedIds = ["admin_work", "admin_home","안월숙","kcqt","silveryasiro","dainty50","ARCHI","pjh0210"];
+    const allowedIds = ["admin_home"];
 
     if (!isAuthenticated) {
         alert("로그인이 필요한 서비스입니다.");
@@ -596,6 +597,24 @@ function checkAdminAccess(url) {
     if (url.includes('/board/csi_pending/') && currentUserId !== 'admin_home') {
         alert("해당 메뉴에 대한 접근 권한이 없습니다.");
         return;
+    }
+
+    if (url.includes('/clients/')) {
+        if (['admin_home', '본원'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
+    }
+
+    if (url.includes('/csi_evaluation/')) {
+        if (['admin_home', 'pjh0210'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
     }
     // ------------------------------------
 
