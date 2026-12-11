@@ -5006,6 +5006,36 @@ def get_specimen_records(request):
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': str(e)})
 
+
+from django.db import connections
+from django.http import JsonResponse
+
+def fetch_unstocked_specimens(request):
+    try:
+        with connections['default'].cursor() as cursor:
+            cursor.execute("""
+                SELECT id, team_name, tester_name, test_date,
+                       builder_name, site_name, confirm_date, receipt_date
+                FROM specimen_records
+                WHERE receipt_date IS NULL
+                ORDER BY id DESC
+                LIMIT 300
+            """)
+            rows = []
+            for r in cursor.fetchall():
+                rows.append({
+                    'id': r[0],
+                    'team_name': r[1] or '',
+                    'tester_name': r[2] or '',
+                    'test_date': r[3].strftime('%Y-%m-%d') if r[3] else '',
+                    'builder_name': r[4] or '',
+                    'site_name': r[5] or '',
+                    'confirm_date': r[6].strftime('%Y-%m-%d') if r[6] else '',
+                    'receipt_date': r[7].strftime('%Y-%m-%d') if r[7] else '',
+                })
+        return JsonResponse({'status': 'success', 'records': rows})
+    except Exception as e:
+        return JsonResponse({'status': 'error', 'message': str(e)})
     
     # ----------------------여기까지 공시체 관리대장------------end
 

@@ -246,6 +246,8 @@ path('api/specimen/clients/', views.get_specimen_clients, name='get_specimen_cli
 path('api/specimen/clients/save/', views.save_client_site, name='save_client_site'),
 path('api/specimen/save/', views.save_specimen_records, name='save_specimen_records'),
 path('api/specimen/list/', views.get_specimen_records, name='get_specimen_records'),
+path('api/fetch-unstocked-specimens/', views.fetch_unstocked_specimens, name='fetch_unstocked_specimens'),
+
 
 path('clients/', views.client_manage_main, name='client_manage_main'),
 
