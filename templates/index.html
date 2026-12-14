@@ -570,7 +570,7 @@ function checkAdminAccess(url) {
     
     // 2. 허용된 아이디 리스트
     //const allowedIds = ["admin_work", "admin_home","안월숙","kcqt","silveryasiro","dainty50","ARCHI","pjh0210"];
-    const allowedIds = ["admin_home"];
+    const allowedIds = ["admin_home","admin_work"];
 
     if (!isAuthenticated) {
         alert("로그인이 필요한 서비스입니다.");
@@ -578,29 +578,55 @@ function checkAdminAccess(url) {
         return;
     }
 
-    // --- 추가된 로직: 일정관리 전용 제한 field_payment---
-    if (url.includes('/notice/') && currentUserId !== 'admin_home') {
-        alert("해당 메뉴에 대한 접근 권한이 없습니다.");
-        return;
+    // --- 추가된 로직: 일정관리 전용 제한 field_payment---    
+    if (url.includes('/notice/')) {
+        if (['admin_home'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
     }
 
-    if (url.includes('/field_payment/') && currentUserId !== 'admin_home') {
-        alert("해당 메뉴에 대한 접근 권한이 없습니다.");
-        return;
+    if (url.includes('/field_payment/')) {
+        if (['admin_home','admin_work'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
     }
 
-    if (url.includes('/board/csi_issue/') && currentUserId !== 'admin_home') {
-        alert("해당 메뉴에 대한 접근 권한이 없습니다.");
-        return;
+    if (url.includes('/board/csi_issue/')) {
+        if (['admin_home'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
     }
 
-    if (url.includes('/board/csi_pending/') && currentUserId !== 'admin_home') {
-        alert("해당 메뉴에 대한 접근 권한이 없습니다.");
-        return;
+    if (url.includes('/board/csi_pending/')) {
+        if (['admin_home'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
     }
+
+    if (url.includes('/transactions/')) {
+        if (['admin_home'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
+    }
+    
 
     if (url.includes('/clients/')) {
-        if (['admin_home', '본원'].includes(currentUserId)) {
+        if (['admin_home', '본원', 'admin_work'].includes(currentUserId)) {
             location.href = url; // 권한이 있으면 즉시 이동
         } else {
             alert("해당 메뉴에 대한 접근 권한이 없습니다.");
@@ -609,7 +635,7 @@ function checkAdminAccess(url) {
     }
 
     if (url.includes('/csi_evaluation/')) {
-        if (['admin_home', 'pjh0210'].includes(currentUserId)) {
+        if (['admin_home', 'pjh0210', 'admin_work'].includes(currentUserId)) {
             location.href = url; // 권한이 있으면 즉시 이동
         } else {
             alert("해당 메뉴에 대한 접근 권한이 없습니다.");
