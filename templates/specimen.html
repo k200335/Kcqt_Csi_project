@@ -277,9 +277,11 @@
 </div>
 
 <script>
-    // 현재 로그인 아이디 및 삭제 권한('admin_work' 전용) 확인
+    // 현재 로그인 아이디 및 권한 확인
     const CURRENT_USER_ID = "{{ request.user.username }}";
     const CAN_DELETE_SPECIMEN = (CURRENT_USER_ID === "admin_work");
+    // 본원현장 연락처 열람/수정 가능 권한 (admin_home, admin_work만 허용)
+    const CAN_VIEW_BONWON_CONTACT = ["admin_home", "admin_work"].includes(CURRENT_USER_ID);
 
     // 고정 시험자 목록
     const TESTERS = ["위재완", "김태환", "권석규", "양지훈", "장재민", "채병훈", "기타"];
@@ -352,8 +354,35 @@
     }
 
     // =========================================================
-    // 2. 거래처 및 현장 담당자 모달 제어 (지역 포함)
+    // 2. 거래처 및 현장 담당자 모달 제어 (지역 포함 + 본원현장 권한 제어)
     // =========================================================
+    // 일반 직원에게만 본원현장 연락처 입력칸 잠금/비공개 처리
+    function updateManagerInputsState(hideContact) {
+        const fields = [
+            { id: 'modal-site-mgr', defaultPlaceholder: '성명' },
+            { id: 'modal-site-tel', defaultPlaceholder: '010-0000-0000' },
+            { id: 'modal-qual-mgr', defaultPlaceholder: '성명' },
+            { id: 'modal-qual-tel', defaultPlaceholder: '010-0000-0000' },
+            { id: 'modal-sebal-mgr', defaultPlaceholder: '성명' },
+            { id: 'modal-sebal-tel', defaultPlaceholder: '010-0000-0000' }
+        ];
+
+        fields.forEach(f => {
+            const el = document.getElementById(f.id);
+            if (!el) return;
+            if (hideContact) {
+                el.value = '';
+                el.disabled = true;
+                el.style.backgroundColor = '#e9ecef';
+                el.placeholder = '본원현장 비공개';
+            } else {
+                el.disabled = false;
+                el.style.backgroundColor = '';
+                el.placeholder = f.defaultPlaceholder;
+            }
+        });
+    }
+
     function toggleCustomSiteType() {
         const selectEl = document.getElementById('modal-site-type');
         const customInput = document.getElementById('modal-site-type-custom');
@@ -364,6 +393,8 @@
             customInput.style.display = 'none';
             customInput.value = '';
         }
+        const hideContact = (selectEl.value === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
+        updateManagerInputsState(hideContact);
     }
 
     function setModalSiteType(typeVal) {
@@ -380,6 +411,8 @@
             customInput.style.display = 'block';
             customInput.value = cleanVal;
         }
+        const hideContact = (cleanVal === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
+        updateManagerInputsState(hideContact);
     }
 
     function resetClientModalForm() {
@@ -431,14 +464,17 @@
             }
         }
 
-        setModalSiteType(found ? found.site_type : '본원현장');
+        const siteType = found ? found.site_type : '본원현장';
+        const hideContact = (siteType === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
+
+        setModalSiteType(siteType);
         document.getElementById('modal-region').value = found ? (found.region || '') : '';
-        document.getElementById('modal-site-mgr').value = found ? found.site_manager : '';
-        document.getElementById('modal-site-tel').value = found ? found.site_manager_tel : '';
-        document.getElementById('modal-qual-mgr').value = found ? found.quality_manager : '';
-        document.getElementById('modal-qual-tel').value = found ? found.quality_manager_tel : '';
-        document.getElementById('modal-sebal-mgr').value = found ? found.sebal_manager : '';
-        document.getElementById('modal-sebal-tel').value = found ? found.sebal_manager_tel : '';
+        document.getElementById('modal-site-mgr').value = (found && !hideContact) ? found.site_manager : '';
+        document.getElementById('modal-site-tel').value = (found && !hideContact) ? found.site_manager_tel : '';
+        document.getElementById('modal-qual-mgr').value = (found && !hideContact) ? found.quality_manager : '';
+        document.getElementById('modal-qual-tel').value = (found && !hideContact) ? found.quality_manager_tel : '';
+        document.getElementById('modal-sebal-mgr').value = (found && !hideContact) ? found.sebal_manager : '';
+        document.getElementById('modal-sebal-tel').value = (found && !hideContact) ? found.sebal_manager_tel : '';
     }
 
     function renderClientListTable() {
@@ -446,12 +482,16 @@
         const tbody = document.getElementById('client-list-tbody');
         const filtered = clientPairs.filter(p => {
             if (!keyword) return true;
-            return [
-                p.site_type, p.region, p.builder, p.site,
-                p.site_manager, p.site_manager_tel,
-                p.quality_manager, p.quality_manager_tel,
-                p.sebal_manager, p.sebal_manager_tel
-            ].some(v => (v || '').toLowerCase().includes(keyword));
+            const hideContact = (p.site_type === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
+            const searchableFields = hideContact
+                ? [p.site_type, p.region, p.builder, p.site]
+                : [
+                    p.site_type, p.region, p.builder, p.site,
+                    p.site_manager, p.site_manager_tel,
+                    p.quality_manager, p.quality_manager_tel,
+                    p.sebal_manager, p.sebal_manager_tel
+                ];
+            return searchableFields.some(v => (v || '').toLowerCase().includes(keyword));
         });
 
         document.getElementById('client-total-count').textContent = filtered.length;
@@ -461,59 +501,78 @@
             return;
         }
 
-        tbody.innerHTML = filtered.map(p => `
-            <tr style="cursor: pointer;" onclick="selectClientRowToEdit(${p.id})">
-                <td><span class="badge ${p.site_type === '본원현장' ? 'bg-primary' : (p.site_type === '지원' ? 'bg-success' : 'bg-secondary')}">${escapeHtml(p.site_type)}</span></td>
-                <td class="fw-bold text-dark">${escapeHtml(p.region || '-')}</td>
-                <td class="fw-bold text-start">${escapeHtml(p.builder)}</td>
-                <td class="text-start">${escapeHtml(p.site)}</td>
-                <td>${escapeHtml(p.site_manager)}<br><small class="text-muted">${escapeHtml(p.site_manager_tel)}</small></td>
-                <td>${escapeHtml(p.quality_manager)}<br><small class="text-muted">${escapeHtml(p.quality_manager_tel)}</small></td>
-                <td>${escapeHtml(p.sebal_manager)}<br><small class="text-muted">${escapeHtml(p.sebal_manager_tel)}</small></td>
-                <td onclick="event.stopPropagation();">
-                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteClientSite(${p.id})">×</button>
-                </td>
-            </tr>
-        `).join('');
+        tbody.innerHTML = filtered.map(p => {
+            const hideContact = (p.site_type === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
+            const mgr1Html = hideContact ? '' : `${escapeHtml(p.site_manager)}<br><small class="text-muted">${escapeHtml(p.site_manager_tel)}</small>`;
+            const mgr2Html = hideContact ? '' : `${escapeHtml(p.quality_manager)}<br><small class="text-muted">${escapeHtml(p.quality_manager_tel)}</small>`;
+            const mgr3Html = hideContact ? '' : `${escapeHtml(p.sebal_manager)}<br><small class="text-muted">${escapeHtml(p.sebal_manager_tel)}</small>`;
+
+            const deleteBtnHtml = CAN_VIEW_BONWON_CONTACT
+                ? `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteClientSite(${p.id})" title="거래처 삭제">×</button>`
+                : `<button type="button" class="btn btn-sm btn-outline-danger py-0 px-2" disabled title="삭제 권한이 없습니다 (관리자 전용)" style="opacity: 0.45; cursor: not-allowed;">×</button>`;
+
+            return `
+                <tr style="cursor: pointer;" onclick="selectClientRowToEdit(${p.id})">
+                    <td><span class="badge ${p.site_type === '본원현장' ? 'bg-primary' : (p.site_type === '지원' ? 'bg-success' : 'bg-secondary')}">${escapeHtml(p.site_type)}</span></td>
+                    <td class="fw-bold text-dark">${escapeHtml(p.region || '-')}</td>
+                    <td class="fw-bold text-start">${escapeHtml(p.builder)}</td>
+                    <td class="text-start">${escapeHtml(p.site)}</td>
+                    <td>${mgr1Html}</td>
+                    <td>${mgr2Html}</td>
+                    <td>${mgr3Html}</td>
+                    <td onclick="event.stopPropagation();">
+                        ${deleteBtnHtml}
+                    </td>
+                </tr>
+            `;
+        }).join('');
     }
 
     function selectClientRowToEdit(id) {
         const found = clientPairs.find(p => p.id === id);
         if (!found) return;
+        const hideContact = (found.site_type === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
+
         setModalSiteType(found.site_type);
         document.getElementById('modal-region').value = found.region || '';
         document.getElementById('modal-builder').value = found.builder;
         document.getElementById('modal-site').value = found.site;
-        document.getElementById('modal-site-mgr').value = found.site_manager;
-        document.getElementById('modal-site-tel').value = found.site_manager_tel;
-        document.getElementById('modal-qual-mgr').value = found.quality_manager;
-        document.getElementById('modal-qual-tel').value = found.quality_manager_tel;
-        document.getElementById('modal-sebal-mgr').value = found.sebal_manager;
-        document.getElementById('modal-sebal-tel').value = found.sebal_manager_tel;
+        document.getElementById('modal-site-mgr').value = hideContact ? '' : found.site_manager;
+        document.getElementById('modal-site-tel').value = hideContact ? '' : found.site_manager_tel;
+        document.getElementById('modal-qual-mgr').value = hideContact ? '' : found.quality_manager;
+        document.getElementById('modal-qual-tel').value = hideContact ? '' : found.quality_manager_tel;
+        document.getElementById('modal-sebal-mgr').value = hideContact ? '' : found.sebal_manager;
+        document.getElementById('modal-sebal-tel').value = hideContact ? '' : found.sebal_manager_tel;
     }
 
     async function saveClientSiteModal() {
         const selectType = document.getElementById('modal-site-type').value;
         const customType = document.getElementById('modal-site-type-custom').value.trim();
         const finalSiteType = selectType === '기타' ? (customType || '기타') : selectType;
+        const builderName = document.getElementById('modal-builder').value.trim();
+        const siteName = document.getElementById('modal-site').value.trim();
+
+        if (!builderName || !siteName) {
+            alert("시공사와 현장명을 입력해주세요.");
+            return;
+        }
+
+        // 권한 없는 직원이 본원현장을 저장할 때는 기존 DB 연락처를 그대로 보존
+        const existing = clientPairs.find(p => p.builder === builderName && p.site === siteName);
+        const preserveExistingContact = (finalSiteType === '본원현장' && !CAN_VIEW_BONWON_CONTACT);
 
         const payload = {
             site_type: finalSiteType,
             region: document.getElementById('modal-region').value.trim(),
-            builder_name: document.getElementById('modal-builder').value.trim(),
-            site_name: document.getElementById('modal-site').value.trim(),
-            site_manager: document.getElementById('modal-site-mgr').value.trim(),
-            site_manager_tel: document.getElementById('modal-site-tel').value.trim(),
-            quality_manager: document.getElementById('modal-qual-mgr').value.trim(),
-            quality_manager_tel: document.getElementById('modal-qual-tel').value.trim(),
-            sebal_manager: document.getElementById('modal-sebal-mgr').value.trim(),
-            sebal_manager_tel: document.getElementById('modal-sebal-tel').value.trim(),
+            builder_name: builderName,
+            site_name: siteName,
+            site_manager: preserveExistingContact ? (existing?.site_manager || '') : document.getElementById('modal-site-mgr').value.trim(),
+            site_manager_tel: preserveExistingContact ? (existing?.site_manager_tel || '') : document.getElementById('modal-site-tel').value.trim(),
+            quality_manager: preserveExistingContact ? (existing?.quality_manager || '') : document.getElementById('modal-qual-mgr').value.trim(),
+            quality_manager_tel: preserveExistingContact ? (existing?.quality_manager_tel || '') : document.getElementById('modal-qual-tel').value.trim(),
+            sebal_manager: preserveExistingContact ? (existing?.sebal_manager || '') : document.getElementById('modal-sebal-mgr').value.trim(),
+            sebal_manager_tel: preserveExistingContact ? (existing?.sebal_manager_tel || '') : document.getElementById('modal-sebal-tel').value.trim(),
         };
-
-        if (!payload.builder_name || !payload.site_name) {
-            alert("시공사와 현장명을 입력해주세요.");
-            return;
-        }
 
         try {
             const res = await fetch('/api/specimen/clients/save/', {
@@ -539,6 +598,10 @@
     }
 
     async function deleteClientSite(id) {
+        if (!CAN_VIEW_BONWON_CONTACT) {
+            alert("거래처 삭제 권한이 없습니다.");
+            return;
+        }
         if (!confirm("선택한 거래처를 삭제하시겠습니까?")) return;
         try {
             const res = await fetch('/api/specimen/clients/delete/', {
