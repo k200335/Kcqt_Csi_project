@@ -277,6 +277,10 @@
 </div>
 
 <script>
+    // 현재 로그인 아이디 및 삭제 권한('admin_work' 전용) 확인
+    const CURRENT_USER_ID = "{{ request.user.username }}";
+    const CAN_DELETE_SPECIMEN = (CURRENT_USER_ID === "admin_work");
+
     // 고정 시험자 목록
     const TESTERS = ["위재완", "김태환", "권석규", "양지훈", "장재민", "채병훈", "기타"];
 
@@ -574,6 +578,11 @@
 
         const testerOptionsHtml = TESTERS.map(name => `<option value="${name}">${name}</option>`).join('');
 
+        // 삭제 버튼: admin_work 아이디만 활성화, 그 외 비활성화
+        const deleteBtnHtml = CAN_DELETE_SPECIMEN
+            ? `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="removeSpecimenRow(this)" title="행 삭제">×</button>`
+            : `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" disabled title="삭제 권한이 없습니다 (admin_work 전용)" style="opacity: 0.45; cursor: not-allowed;">×</button>`;
+
         tr.innerHTML = `
             <td class="row-no fw-bold text-secondary">${rowIndex}</td>
             <td>
@@ -614,7 +623,7 @@
                 ${daysHtml}
             </td>
             <td>
-                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="removeSpecimenRow(this)" title="행 삭제">×</button>
+                ${deleteBtnHtml}
             </td>
         `;
 
@@ -650,6 +659,10 @@
     }
 
     function removeSpecimenRow(btn) {
+        if (!CAN_DELETE_SPECIMEN) {
+            alert("삭제 권한이 없습니다.");
+            return;
+        }
         const tbody = document.getElementById('specimen-tbody');
         btn.closest('tr').remove();
         Array.from(tbody.children).forEach((row, idx) => {
