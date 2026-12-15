@@ -597,6 +597,15 @@ function checkAdminAccess(url) {
         return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
     }
 
+    if (url.includes('/receipt_settle_admin/')) {
+        if (['admin_home','admin_work','silveryasiro','dainty50','ARCHI'].includes(currentUserId)) {
+            location.href = url; // 권한이 있으면 즉시 이동
+        } else {
+            alert("해당 메뉴에 대한 접근 권한이 없습니다.");
+        }
+        return; // 아래 3번 공통 권한 확인(allowedIds)으로 내려가지 않도록 종료
+    }
+
     if (url.includes('/board/csi_issue/')) {
         if (['admin_home'].includes(currentUserId)) {
             location.href = url; // 권한이 있으면 즉시 이동

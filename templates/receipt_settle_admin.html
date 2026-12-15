@@ -846,62 +846,6 @@ function onYearFilterChange() {
     updateStatistics(filteredData);
 }
 
-// function updateChartData() {
-//     const selectedYear = document.getElementById('yearSelect').value;
-    
-//     // 1. 현재 그리드 화면에 있는 최신 데이터를 다시 긁어옵니다 (성과금 포함)
-//     const currentGridRows = [];
-//     if (gridApi) {
-//         gridApi.forEachNode(node => {
-//             const row = { ...node.data };
-//             // 실적확인 버튼을 통해 계산된 최신 팀별성과금을 반영
-//             // 화면의 '팀별성과금' 컬럼에서 값을 가져옵니다.
-//             row["팀별성과금_최종"] = gridApi.getValue("팀별성과금", node) || 0;
-//             currentGridRows.push(row);
-//         });
-//     }
-
-//     // 만약 그리드에 데이터가 없다면 이전에 조회했던 원본 데이터라도 사용합니다.
-//     const sourceData = currentGridRows.length > 0 ? currentGridRows : originSearchedData;
-
-//     let filteredData = [];
-
-//     // 2. 선택된 연도에 따라 필터링 수행
-//     if (selectedYear === 'all') {
-//         filteredData = sourceData;
-//     } else {
-//         filteredData = sourceData.filter(item => {
-//             const dateStr = item.실접수일 || item.입금일;
-//             if (!dateStr) return false;
-            
-//             // 데이터의 연도와 선택한 연도 비교
-//             const dataYear = new Date(dateStr).getFullYear().toString();
-//             return dataYear === selectedYear;
-//         });
-//     }
-
-//     // 3. 필터링된 데이터로 상단 요약 문구 업데이트 (선택 사항)
-//     const totalPerformance = filteredData.reduce((sum, r) => sum + Number(r["팀별성과금_최종"] || 0), 0);
-//     const detailContent = document.getElementById('detail-content');
-//     if (detailContent && selectedYear !== 'all') {
-//         // 기존 안내 문구가 있다면 연도와 금액만 살짝 갱신해줍니다.
-//         const alertBox = detailContent.querySelector('.alert');
-//         if (alertBox) {
-//             alertBox.innerHTML = `
-//                 <h6 class="fw-bold"><i class="bi bi-check2-square"></i> ${selectedYear}년 실적 데이터 확인</h6>
-//                 <hr>
-//                 <div class="row">
-//                     <div class="col-md-12 text-primary">
-//                         <b>선택 연도 팀별성과금 합계: ${totalPerformance.toLocaleString()} 원</b>
-//                     </div>
-//                 </div>
-//             `;
-//         }
-//     }
-
-//     // 4. 최종적으로 통계 함수 호출하여 그래프와 표 갱신
-//     updateStatistics(filteredData);
-// }
 
 // 1. 차트 데이터 전달 통로 (조회 기준 및 최신 성과금 반영)
 function updateChartData() {
@@ -922,48 +866,6 @@ function updateChartData() {
     }
 }
 
-// function updateStatistics(data) {
-//     const container = document.getElementById('statistics-container');
-//     if (container) container.style.display = 'block';
-
-//     const teams = ["1팀", "2팀", "3팀", "4팀", "5팀", "6팀", "미지정"];
-//     const months = Array.from({ length: 12 }, (_, i) => `${i + 1}월`);
-
-//     const stats = {};
-//     teams.forEach(team => {
-//         stats[team] = months.map(() => ({
-//             count: 0,
-//             supply: 0,
-//             deposit: 0,
-//             incentive: 0 
-//         }));
-//     });
-
-//     data.forEach(item => {
-//         let teamName = (item.담당자 && item.담당자 !== "-") ? item.담당자 : "미지정";
-//         let matchedTeam = teams.find(t => teamName.includes(t)) || "미지정";
-
-//         const rawDate = item.실접수일 || item.입금일;
-//         if (rawDate) {
-//             const dateObj = new Date(rawDate);
-//             const monthIdx = dateObj.getMonth();
-            
-//             if (monthIdx >= 0 && monthIdx <= 11) {
-//                 stats[matchedTeam][monthIdx].count += 1;
-//                 // 공급가액/입금액도 콤마 제거 후 합산
-//                 stats[matchedTeam][monthIdx].supply += Number(String(item.공급가액 || 0).replace(/[^0-9.-]+/g, ""));
-//                 stats[matchedTeam][monthIdx].deposit += Number(String(item.입금액 || 0).replace(/[^0-9.-]+/g, ""));
-                
-//                 // [확인] 우리가 강제로 만든 필드를 읽습니다.
-//                 const incentiveValue = Number(item["팀별성과금_최종"] || 0);
-//                 stats[matchedTeam][monthIdx].incentive += incentiveValue;
-//             }
-//         }
-//     });
-
-//     renderPerformanceChart(months, teams, stats);
-//     renderStatTable(teams, months, stats);
-// }
 
 // 2. 통계 및 표 출력 (실접수/입금 연도 독립 판정)
 function updateStatistics(data) {
